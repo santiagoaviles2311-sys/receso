@@ -2,7 +2,7 @@
 
 ## 1. El problema y la idea
 
-Un receso dura entre 15 y 20 minutos. Entre bajar, hacer fila, pagar y volver, muchos estudiantes no comen. Receso lleva la comida al salón y ordena todo alrededor de un dato que ningún delivery pregunta: **a qué hora suena el timbre**.
+Un receso dura entre 15 y 20 minutos. Entre bajar, hacer fila, pagar y volver, muchos estudiantes no comen. Receso lleva la comida al salón y ordena todo alrededor de un dato que las aplicaciones de delivery no suelen pedir: **a qué hora suena el timbre**.
 
 | Rol | Qué hace |
 |---|---|
