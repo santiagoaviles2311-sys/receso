@@ -1,0 +1,30 @@
+<?xml version="1.0"?>
+<ruleset name="Receso">
+    <description>PSR-12</description>
+    <arg name="colors"/>
+    <arg value="ps"/>
+    <arg name="extensions" value="php"/>
+    <file>src</file>
+    <file>public/index.php</file>
+    <file>banco</file>
+    <file>bin</file>
+    <file>tools</file>
+    <file>tests</file>
+    <file>vistas</file>
+    <rule ref="PSR12"/>
+    <!-- Las plantillas mezclan HTML y PHP, y sus lineas de HTML pueden ser largas -->
+    <rule ref="Generic.Files.LineLength">
+        <!-- Para PSR-12 los 120 caracteres son un limite suave; aqui se avisa desde 140 -->
+        <properties><property name="lineLimit" value="140"/></properties>
+        <exclude-pattern>vistas/*</exclude-pattern>
+        <exclude-pattern>banco/vistas.php</exclude-pattern>
+    </rule>
+    <!-- Los puntos de entrada y las plantillas no declaran clases: ejecutan -->
+    <rule ref="PSR1.Files.SideEffects">
+        <exclude-pattern>vistas/*</exclude-pattern>
+        <exclude-pattern>banco/*</exclude-pattern>
+        <exclude-pattern>bin/*</exclude-pattern>
+        <exclude-pattern>tools/*</exclude-pattern>
+        <exclude-pattern>tests/preparar.php</exclude-pattern>
+    </rule>
+</ruleset>

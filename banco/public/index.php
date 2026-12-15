@@ -67,7 +67,9 @@ if ($ruta === 'consola') {
         header('Location: consola', true, 303);
         exit;
     }
-    $mostrar('consola', ['avisos' => $bd->query('SELECT * FROM avisos ORDER BY id DESC LIMIT 30')->fetchAll()]);
+    $ultimos = $bd->prepare('SELECT * FROM avisos ORDER BY id DESC LIMIT 30');
+    $ultimos->execute();
+    $mostrar('consola', ['avisos' => $ultimos->fetchAll()]);
 }
 if ($ruta !== '') {
     $mostrar('error', ['mensaje' => 'Esa página no existe.'], 404);

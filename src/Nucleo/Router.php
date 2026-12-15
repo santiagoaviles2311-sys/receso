@@ -16,6 +16,9 @@ final class Router
     /** @var list<array{metodo: string, patron: string, accion: array{class-string, string}, capas: list<Middleware>}> */
     private array $rutas = [];
 
+    /** Se antepone a las rutas que se agreguen desde ese momento */
+    public string $prefijo = '';
+
     public function __construct(private readonly Contenedor $contenedor)
     {
     }
@@ -26,7 +29,7 @@ final class Router
      */
     public function agregar(string $metodo, string $ruta, array $accion, array $capas = []): void
     {
-        $patron = str_replace('{id}', '(?<id>\d{1,9})', $ruta);
+        $patron = str_replace('{id}', '(?<id>\d{1,9})', $this->prefijo . $ruta);
         $patron = preg_replace('/\{(\w+)\}/', '(?<$1>[\w-]{1,40})', $patron);
         $this->rutas[] = ['metodo' => $metodo, 'patron' => "#^$patron$#", 'accion' => $accion, 'capas' => $capas];
     }

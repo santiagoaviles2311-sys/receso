@@ -1,0 +1,54 @@
+# Receso completo con un comando:  docker compose up --build
+# Los secretos de aqui son solo para desarrollo. En un servidor real se pasan
+# por variables de entorno.
+x-receso: &receso
+  build: .
+  image: receso
+  environment: &entorno
+    DB_SERVIDOR: bd
+    DB_NOMBRE: receso
+    DB_USUARIO: receso
+    DB_CLAVE: ${DB_CLAVE:-solo-desarrollo}
+    JWT_SECRETO: ${JWT_SECRETO:-cambia-este-secreto-en-un-servidor-real}
+    BANCO_SECRETO: ${BANCO_SECRETO:-cambia-tambien-el-secreto-del-banco}
+    APP_DEMO: ${APP_DEMO:-true}
+    WS_ESCUCHA: 0.0.0.0
+
+services:
+  bd:
+    image: mariadb:10.11
+    environment:
+      MARIADB_DATABASE: receso
+      MARIADB_USER: receso
+      MARIADB_PASSWORD: ${DB_CLAVE:-solo-desarrollo}
+      MARIADB_RANDOM_ROOT_PASSWORD: "yes"
+    volumes:
+      - datos:/var/lib/mysql
+    healthcheck:
+      test: ["CMD", "healthcheck.sh", "--connect", "--innodb_initialized"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  web:
+    <<: *receso
+    command: sh -c "php bin/preparar.php si-falta && exec apache2-foreground"
+    ports:
+      - "8080:8080"
+    depends_on:
+      bd: { condition: service_healthy }
+    healthcheck:
+      test: ["CMD", "curl", "-fs", "http://127.0.0.1:8080/api/v1/restaurantes"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  ws:
+    <<: *receso
+    command: php bin/ws-server.php
+    depends_on:
+      web: { condition: service_healthy }
+    restart: unless-stopped
+
+volumes:
+  datos:

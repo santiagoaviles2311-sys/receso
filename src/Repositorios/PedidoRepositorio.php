@@ -57,7 +57,11 @@ final class PedidoRepositorio
         return $this->bd->fila(self::CONSULTA . ' WHERE p.id = ?', [$id]);
     }
 
-    /** Igual que buscar, pero nadie mas puede cambiarlo hasta que termine la transaccion. */
+    /**
+     * Igual que buscar, pero nadie mas puede cambiarlo hasta que termine la transaccion.
+     *
+     * @return array<string, mixed>|null
+     */
     public function bloquear(int $id): ?array
     {
         return $this->bd->valor('SELECT id FROM pedidos WHERE id = ? FOR UPDATE', [$id]) ? $this->buscar($id) : null;

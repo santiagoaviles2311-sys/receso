@@ -21,7 +21,11 @@ final class UsuarioRepositorio
         return $this->bd->fila('SELECT ' . self::CAMPOS . ' FROM usuarios WHERE id = ?', [$id]);
     }
 
-    /** Trae tambien el hash. Solo la usa el inicio de sesion. */
+    /**
+     * Trae tambien el hash. Solo la usa el inicio de sesion.
+     *
+     * @return array<string, mixed>|null
+     */
     public function porCorreo(string $correo): ?array
     {
         return $this->bd->fila('SELECT ' . self::CAMPOS . ', clave_hash FROM usuarios WHERE correo = ?', [$correo]);
@@ -40,6 +44,7 @@ final class UsuarioRepositorio
         );
     }
 
+    /** @return array<string, mixed>|null */
     public function primeroConRol(Rol $rol): ?array
     {
         return $this->bd->fila(

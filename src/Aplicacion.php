@@ -81,9 +81,8 @@ final class Aplicacion
         $solo = fn (Rol ...$roles): array => [$sesion, $limite, new ExigirRol(...$roles)];
         $todos = [$sesion, $limite];
 
-        $api = function (string $metodo, string $ruta, array $accion, array $capas) use ($router): void {
-            $router->agregar($metodo, "/api/v1$ruta", $accion, $capas);
-        };
+        $router->prefijo = '/api/v1';
+        $api = $router->agregar(...);
 
         $api('POST', '/auth/registro', [AuthControlador::class, 'registro'], $libre);
         $api('POST', '/auth/login', [AuthControlador::class, 'login'], $libre);
@@ -124,6 +123,7 @@ final class Aplicacion
         $api('GET', '/webhook-eventos', [AdminControlador::class, 'webhooks'], $solo(Rol::Admin));
         $api('GET', '/indicadores', [AdminControlador::class, 'indicadores'], $solo(Rol::Admin));
 
+        $router->prefijo = '';
         $router->agregar('POST', '/webhooks/pagos', [WebhookControlador::class, 'pagos']);
 
         $router->agregar('GET', '/', [PaginaControlador::class, 'inicio']);

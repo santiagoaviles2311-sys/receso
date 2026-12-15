@@ -1,0 +1,7 @@
+.git
+.env
+vendor
+banco/datos/*.sqlite
+servidor/registros
+.phpunit.cache
+docs

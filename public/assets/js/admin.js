@@ -290,7 +290,7 @@ function refrescar() {
     pendiente = setTimeout(() => PINTAR[vista]?.().catch(() => {}), 250);
 }
 await prepararPanel('admin');
-pestanas([['vivo', 'En vivo'], ['pedidos', 'Pedidos'], ['usuarios', 'Usuarios'], ['cafeterias', 'Cafeterías'], ['webhooks', 'Avisos del banco']]);
+pestanas([['vivo', 'Hoy'], ['pedidos', 'Pedidos'], ['usuarios', 'Usuarios'], ['cafeterias', 'Cafeterías'], ['webhooks', 'Avisos del banco']]);
 escuchar('admin');
 conectar(refrescar);
 secciones({ vivo: verVivo, pedidos: verPedidos, usuarios: verUsuarios, cafeterias: verLocales, webhooks: verWebhooks }, 'vivo');

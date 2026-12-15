@@ -1,0 +1,738 @@
+openapi: 3.0.3
+info:
+  title: API de Receso
+  version: "1.0"
+  description: |
+    Delivery dentro del campus. Todas las respuestas son JSON en UTF-8.
+
+    **Para probar desde aquí:** ejecuta `POST /auth/demo` con un rol, copia el
+    `token` de la respuesta, pulsa **Authorize** y pégalo.
+
+    | Regla | Detalle |
+    |---|---|
+    | Autenticación | `Authorization: Bearer <JWT>`. El token dura 60 minutos. |
+    | Éxito | `{"datos": ...}` y, en las listas, `paginacion` |
+    | Error | `{"error": {"codigo", "mensaje", "campos"}}` |
+    | Límite | 60 peticiones por minuto por usuario. Después, 429 con `Retry-After`. |
+    | Dinero | Balboas con dos decimales |
+    | Fechas | ISO 8601 con la hora de Panamá (`-05:00`) |
+servers:
+  - url: /
+tags:
+  - { name: Sesión, description: "Entrar, renovar y salir" }
+  - { name: Cafeterías, description: Catálogo público y administración }
+  - { name: Menú, description: Lo maneja el dueño de cada cafetería }
+  - { name: Pedidos, description: El pedido de principio a fin }
+  - { name: Reparto, description: Solo para repartidores }
+  - { name: Administración, description: Solo para el administrador }
+  - { name: Webhook, description: Entrada del banco }
+paths:
+  /api/v1/auth/registro:
+    post:
+      tags: [Sesión]
+      summary: Crear una cuenta de cliente
+      description: El rol nunca se toma de la petición. Por aquí solo se crean clientes.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [nombre, correo, clave]
+              properties:
+                nombre: { type: string, minLength: 3, maxLength: 100 }
+                correo: { type: string, format: email }
+                clave: { type: string, minLength: 8, maxLength: 72, description: Letras y al menos un número }
+                telefono: { type: string }
+              example: { nombre: Ana Prueba, correo: ana.prueba@receso.test, clave: receso-12345, telefono: 6123-4567 }
+      responses:
+        "201": { $ref: "#/components/responses/Sesion" }
+        "409": { $ref: "#/components/responses/Conflicto" }
+        "422": { $ref: "#/components/responses/Invalido" }
+  /api/v1/auth/login:
+    post:
+      tags: [Sesión]
+      summary: Entrar con correo y contraseña
+      description: Después de 8 intentos fallidos en 5 minutos responde 429.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [correo, clave]
+              properties:
+                correo: { type: string, format: email }
+                clave: { type: string }
+              example: { correo: valeria@receso.test, clave: "" }
+      responses:
+        "200": { $ref: "#/components/responses/Sesion" }
+        "401": { $ref: "#/components/responses/SinSesion" }
+        "422": { $ref: "#/components/responses/Invalido" }
+        "429": { $ref: "#/components/responses/Limite" }
+  /api/v1/auth/demo:
+    post:
+      tags: [Sesión]
+      summary: Entrar con una cuenta de prueba
+      description: Solo existe con `APP_DEMO=si`. Con el modo demostración apagado responde 404.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [rol]
+              properties:
+                rol: { $ref: "#/components/schemas/Rol" }
+              example: { rol: cliente }
+      responses:
+        "200": { $ref: "#/components/responses/Sesion" }
+        "404": { $ref: "#/components/responses/NoExiste" }
+        "422": { $ref: "#/components/responses/Invalido" }
+  /api/v1/auth/refresh:
+    post:
+      tags: [Sesión]
+      summary: Cambiar el refresh token por una sesión nueva
+      description: Cada refresh token sirve una vez. Si se presenta uno ya usado, se cierran todas las sesiones de esa cuenta.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/Refresh" }
+      responses:
+        "200": { $ref: "#/components/responses/Sesion" }
+        "401": { $ref: "#/components/responses/SinSesion" }
+  /api/v1/auth/logout:
+    post:
+      tags: [Sesión]
+      summary: Cerrar la sesión
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/Refresh" }
+      responses:
+        "204": { description: Sesión cerrada }
+  /api/v1/restaurantes:
+    get:
+      tags: [Cafeterías]
+      summary: Listar cafeterías
+      parameters:
+        - { name: buscar, in: query, schema: { type: string } }
+        - { $ref: "#/components/parameters/Pagina" }
+        - { $ref: "#/components/parameters/PorPagina" }
+      responses:
+        "200":
+          description: Lista paginada
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  datos: { type: array, items: { $ref: "#/components/schemas/Restaurante" } }
+                  paginacion: { $ref: "#/components/schemas/Paginacion" }
+    post:
+      tags: [Cafeterías]
+      summary: Crear una cafetería (administrador)
+      security: [{ jwt: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/RestauranteNuevo" }
+      responses:
+        "201": { description: Creada, content: { application/json: { schema: { type: object, properties: { datos: { $ref: "#/components/schemas/Restaurante" } } } } } }
+        "401": { $ref: "#/components/responses/SinSesion" }
+        "403": { $ref: "#/components/responses/SinPermiso" }
+        "422": { $ref: "#/components/responses/Invalido" }
+  /api/v1/restaurantes/{id}/menu:
+    get:
+      tags: [Cafeterías]
+      summary: Menú de una cafetería, por secciones
+      parameters: [{ $ref: "#/components/parameters/Id" }]
+      responses:
+        "200":
+          description: Cafetería con sus secciones y productos
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  datos:
+                    allOf:
+                      - { $ref: "#/components/schemas/Restaurante" }
+                      - type: object
+                        properties:
+                          categorias:
+                            type: array
+                            items:
+                              type: object
+                              properties:
+                                id: { type: integer }
+                                nombre: { type: string }
+                                productos: { type: array, items: { $ref: "#/components/schemas/Producto" } }
+        "404": { $ref: "#/components/responses/NoExiste" }
+  /api/v1/restaurantes/{id}:
+    put:
+      tags: [Cafeterías]
+      summary: Modificar una cafetería
+      description: El administrador cambia todo. El dueño solo puede mandar `abierto`.
+      security: [{ jwt: [] }]
+      parameters: [{ $ref: "#/components/parameters/Id" }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/RestauranteNuevo" }
+            examples:
+              dueno: { summary: El dueño cierra su cafetería, value: { abierto: false } }
+      responses:
+        "200": { description: Modificada, content: { application/json: { schema: { type: object, properties: { datos: { $ref: "#/components/schemas/Restaurante" } } } } } }
+        "403": { $ref: "#/components/responses/SinPermiso" }
+        "404": { $ref: "#/components/responses/NoExiste" }
+        "422": { $ref: "#/components/responses/Invalido" }
+    delete:
+      tags: [Cafeterías]
+      summary: Desactivar una cafetería (administrador)
+      description: No se borra, porque sus pedidos viejos la necesitan.
+      security: [{ jwt: [] }]
+      parameters: [{ $ref: "#/components/parameters/Id" }]
+      responses:
+        "204": { description: Desactivada }
+        "403": { $ref: "#/components/responses/SinPermiso" }
+        "404": { $ref: "#/components/responses/NoExiste" }
+  /api/v1/categorias:
+    post:
+      tags: [Menú]
+      summary: Crear una sección del menú
+      security: [{ jwt: [] }]
+      requestBody:
+        required: true
+        content: { application/json: { schema: { type: object, required: [nombre], properties: { nombre: { type: string, minLength: 2, maxLength: 60 } }, example: { nombre: Postres } } } }
+      responses:
+        "201": { description: Creada }
+        "403": { $ref: "#/components/responses/SinPermiso" }
+        "409": { $ref: "#/components/responses/Conflicto" }
+        "422": { $ref: "#/components/responses/Invalido" }
+  /api/v1/productos:
+    post:
+      tags: [Menú]
+      summary: Agregar un producto
+      security: [{ jwt: [] }]
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: "#/components/schemas/ProductoNuevo" } } }
+      responses:
+        "201": { description: Creado, content: { application/json: { schema: { type: object, properties: { datos: { $ref: "#/components/schemas/Producto" } } } } } }
+        "403": { $ref: "#/components/responses/SinPermiso" }
+        "422": { $ref: "#/components/responses/Invalido" }
+  /api/v1/productos/{id}:
+    put:
+      tags: [Menú]
+      summary: Modificar un producto
+      description: Se puede mandar solo lo que cambia. El precio de los pedidos ya hechos no se altera.
+      security: [{ jwt: [] }]
+      parameters: [{ $ref: "#/components/parameters/Id" }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/ProductoNuevo" }
+            examples:
+              agotado: { summary: Marcar agotado, value: { disponible: false } }
+      responses:
+        "200": { description: Modificado, content: { application/json: { schema: { type: object, properties: { datos: { $ref: "#/components/schemas/Producto" } } } } } }
+        "403": { $ref: "#/components/responses/SinPermiso" }
+        "404": { $ref: "#/components/responses/NoExiste" }
+        "422": { $ref: "#/components/responses/Invalido" }
+    delete:
+      tags: [Menú]
+      summary: Quitar un producto del menú
+      security: [{ jwt: [] }]
+      parameters: [{ $ref: "#/components/parameters/Id" }]
+      responses:
+        "204": { description: Quitado }
+        "403": { $ref: "#/components/responses/SinPermiso" }
+        "404": { $ref: "#/components/responses/NoExiste" }
+  /api/v1/direcciones:
+    get:
+      tags: [Pedidos]
+      summary: Mis lugares de entrega (cliente)
+      security: [{ jwt: [] }]
+      responses:
+        "200": { description: Lista, content: { application/json: { schema: { type: object, properties: { datos: { type: array, items: { $ref: "#/components/schemas/Direccion" } } } } } } }
+        "403": { $ref: "#/components/responses/SinPermiso" }
+    post:
+      tags: [Pedidos]
+      summary: Guardar un lugar de entrega (cliente)
+      security: [{ jwt: [] }]
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: "#/components/schemas/Direccion" }, example: { alias: Edificio 3, detalle: "Primer piso, salón 3-104", lat: 9.0236, lng: -79.5322 } } }
+      responses:
+        "201": { description: Guardado, content: { application/json: { schema: { type: object, properties: { datos: { $ref: "#/components/schemas/Direccion" } } } } } }
+        "422": { $ref: "#/components/responses/Invalido" }
+  /api/v1/cupones/{codigo}:
+    get:
+      tags: [Pedidos]
+      summary: Revisar un cupón (cliente)
+      security: [{ jwt: [] }]
+      parameters: [{ name: codigo, in: path, required: true, schema: { type: string }, example: RECESO20 }]
+      responses:
+        "200": { description: Vigente, content: { application/json: { example: { datos: { codigo: RECESO20, porcentaje: 20, vence_en: "2027-01-14 00:00:00" } } } } }
+        "404": { $ref: "#/components/responses/NoExiste" }
+  /api/v1/pedidos:
+    get:
+      tags: [Pedidos]
+      summary: Listar pedidos
+      description: Cada rol ve los suyos. El administrador ve todos.
+      security: [{ jwt: [] }]
+      parameters:
+        - { name: estado, in: query, description: "`activos`, `terminados` o un estado exacto", schema: { type: string } }
+        - { $ref: "#/components/parameters/Pagina" }
+        - { $ref: "#/components/parameters/PorPagina" }
+      responses:
+        "200":
+          description: Lista paginada
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  datos: { type: array, items: { $ref: "#/components/schemas/Pedido" } }
+                  paginacion: { $ref: "#/components/schemas/Paginacion" }
+        "401": { $ref: "#/components/responses/SinSesion" }
+        "422": { $ref: "#/components/responses/Invalido" }
+    post:
+      tags: [Pedidos]
+      summary: Hacer un pedido (cliente)
+      description: |
+        El total se calcula en el servidor con los precios de la base de datos.
+        Si el cuerpo trae precios, se ignoran. La respuesta incluye `pago_url`.
+      security: [{ jwt: [] }]
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: "#/components/schemas/PedidoNuevo" } } }
+      responses:
+        "201":
+          description: Creado, esperando el pago
+          headers: { Location: { schema: { type: string }, description: Dónde consultarlo } }
+          content: { application/json: { schema: { $ref: "#/components/schemas/PedidoCompleto" } } }
+        "403": { $ref: "#/components/responses/SinPermiso" }
+        "404": { $ref: "#/components/responses/NoExiste" }
+        "409": { $ref: "#/components/responses/Conflicto" }
+        "422": { $ref: "#/components/responses/Invalido" }
+  /api/v1/pedidos/{id}:
+    get:
+      tags: [Pedidos]
+      summary: Ver un pedido con su historial
+      description: Solo lo ven el cliente, su cafetería, su repartidor y el administrador. El `pin` solo lo recibe el cliente.
+      security: [{ jwt: [] }]
+      parameters: [{ $ref: "#/components/parameters/Id" }]
+      responses:
+        "200": { description: Pedido completo, content: { application/json: { schema: { $ref: "#/components/schemas/PedidoCompleto" } } } }
+        "403": { $ref: "#/components/responses/SinPermiso" }
+        "404": { $ref: "#/components/responses/NoExiste" }
+  /api/v1/pedidos/{id}/pago:
+    post:
+      tags: [Pedidos]
+      summary: Abrir otro intento de pago (cliente)
+      security: [{ jwt: [] }]
+      parameters: [{ $ref: "#/components/parameters/Id" }]
+      responses:
+        "200": { description: Pedido con su nuevo `pago_url`, content: { application/json: { schema: { $ref: "#/components/schemas/PedidoCompleto" } } } }
+        "403": { $ref: "#/components/responses/SinPermiso" }
+        "409": { $ref: "#/components/responses/Transicion" }
+  /api/v1/pedidos/{id}/estado:
+    patch:
+      tags: [Pedidos]
+      summary: Cambiar el estado
+      description: |
+        | Pasa a | Desde | Quién |
+        |---|---|---|
+        | `ACEPTADO` | `PAGADO` | Cafetería |
+        | `RECHAZADO` | `PAGADO` | Cafetería |
+        | `EN_PREPARACION` | `ACEPTADO` | Cafetería |
+        | `LISTO` | `EN_PREPARACION` | Cafetería |
+        | `CANCELADO` | `PENDIENTE_PAGO`, `PAGO_FALLIDO` | Cliente |
+        | `ENTREGADO` | `EN_CAMINO` | Administrador, si el PIN se bloqueó |
+
+        `PAGADO` y `PAGO_FALLIDO` solo los pone el webhook del banco.
+      security: [{ jwt: [] }]
+      parameters: [{ $ref: "#/components/parameters/Id" }]
+      requestBody:
+        required: true
+        content: { application/json: { schema: { type: object, required: [estado], properties: { estado: { $ref: "#/components/schemas/Estado" } }, example: { estado: ACEPTADO } } } }
+      responses:
+        "200": { description: Estado cambiado, content: { application/json: { schema: { $ref: "#/components/schemas/PedidoCompleto" } } } }
+        "403": { $ref: "#/components/responses/SinPermiso" }
+        "404": { $ref: "#/components/responses/NoExiste" }
+        "409": { $ref: "#/components/responses/Transicion" }
+        "422": { $ref: "#/components/responses/Invalido" }
+  /api/v1/pedidos/{id}/calificacion:
+    post:
+      tags: [Pedidos]
+      summary: Calificar un pedido entregado (cliente)
+      security: [{ jwt: [] }]
+      parameters: [{ $ref: "#/components/parameters/Id" }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [puntos_restaurante, puntos_repartidor]
+              properties:
+                puntos_restaurante: { type: integer, minimum: 1, maximum: 5 }
+                puntos_repartidor: { type: integer, minimum: 1, maximum: 5 }
+                comentario: { type: string, maxLength: 200 }
+              example: { puntos_restaurante: 5, puntos_repartidor: 5, comentario: Llegó caliente }
+      responses:
+        "201": { description: Calificado }
+        "403": { $ref: "#/components/responses/SinPermiso" }
+        "409": { $ref: "#/components/responses/Conflicto" }
+        "422": { $ref: "#/components/responses/Invalido" }
+  /api/v1/pedidos/disponibles:
+    get:
+      tags: [Reparto]
+      summary: Pedidos listos que nadie ha tomado
+      security: [{ jwt: [] }]
+      responses:
+        "200": { description: Lista, content: { application/json: { schema: { type: object, properties: { datos: { type: array, items: { $ref: "#/components/schemas/Pedido" } } } } } } }
+        "403": { $ref: "#/components/responses/SinPermiso" }
+  /api/v1/pedidos/{id}/tomar:
+    post:
+      tags: [Reparto]
+      summary: Tomar un pedido
+      description: Si dos repartidores lo piden a la vez, la base de datos deja pasar solo a uno. El otro recibe 409.
+      security: [{ jwt: [] }]
+      parameters: [{ $ref: "#/components/parameters/Id" }]
+      responses:
+        "200": { description: Es tuyo, content: { application/json: { schema: { $ref: "#/components/schemas/PedidoCompleto" } } } }
+        "403": { $ref: "#/components/responses/SinPermiso" }
+        "404": { $ref: "#/components/responses/NoExiste" }
+        "409": { $ref: "#/components/responses/Conflicto" }
+  /api/v1/pedidos/{id}/ubicacion:
+    post:
+      tags: [Reparto]
+      summary: Mandar la ubicación
+      description: El cliente la recibe por WebSocket en menos de un segundo.
+      security: [{ jwt: [] }]
+      parameters: [{ $ref: "#/components/parameters/Id" }]
+      requestBody:
+        required: true
+        content: { application/json: { schema: { type: object, required: [lat, lng], properties: { lat: { type: number }, lng: { type: number } }, example: { lat: 9.0236, lng: -79.5322 } } } }
+      responses:
+        "204": { description: Recibida }
+        "403": { $ref: "#/components/responses/SinPermiso" }
+        "409": { $ref: "#/components/responses/Conflicto" }
+        "422": { $ref: "#/components/responses/Invalido" }
+  /api/v1/pedidos/{id}/entregar:
+    post:
+      tags: [Reparto]
+      summary: Cerrar la entrega con el PIN del cliente
+      description: Al quinto PIN equivocado se bloquea y solo el administrador puede cerrarla.
+      security: [{ jwt: [] }]
+      parameters: [{ $ref: "#/components/parameters/Id" }]
+      requestBody:
+        required: true
+        content: { application/json: { schema: { type: object, required: [pin], properties: { pin: { type: string, pattern: "^[0-9]{4}$" } }, example: { pin: "0000" } } } }
+      responses:
+        "200": { description: Entregado, content: { application/json: { schema: { $ref: "#/components/schemas/PedidoCompleto" } } } }
+        "403": { $ref: "#/components/responses/SinPermiso" }
+        "409": { $ref: "#/components/responses/Conflicto" }
+        "422": { description: PIN equivocado, content: { application/json: { example: { error: { codigo: pin_incorrecto, mensaje: Ese PIN no es. Te quedan 4 intentos., intentos: 4 } } } } }
+  /api/v1/usuarios:
+    get:
+      tags: [Administración]
+      summary: Listar usuarios
+      security: [{ jwt: [] }]
+      parameters:
+        - { name: rol, in: query, schema: { $ref: "#/components/schemas/Rol" } }
+        - { name: buscar, in: query, schema: { type: string } }
+        - { $ref: "#/components/parameters/Pagina" }
+        - { $ref: "#/components/parameters/PorPagina" }
+      responses:
+        "200":
+          description: Lista paginada
+          content: { application/json: { schema: { type: object, properties: { datos: { type: array, items: { $ref: "#/components/schemas/Usuario" } }, paginacion: { $ref: "#/components/schemas/Paginacion" } } } } }
+        "403": { $ref: "#/components/responses/SinPermiso" }
+    post:
+      tags: [Administración]
+      summary: Crear un usuario de cualquier rol
+      security: [{ jwt: [] }]
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: "#/components/schemas/UsuarioNuevo" } } }
+      responses:
+        "201": { description: Creado, content: { application/json: { schema: { type: object, properties: { datos: { $ref: "#/components/schemas/Usuario" } } } } } }
+        "403": { $ref: "#/components/responses/SinPermiso" }
+        "422": { $ref: "#/components/responses/Invalido" }
+  /api/v1/usuarios/{id}:
+    put:
+      tags: [Administración]
+      summary: Modificar un usuario
+      description: La contraseña es opcional. Si cambia, se cierran todas sus sesiones.
+      security: [{ jwt: [] }]
+      parameters: [{ $ref: "#/components/parameters/Id" }]
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: "#/components/schemas/UsuarioNuevo" } } }
+      responses:
+        "200": { description: Modificado, content: { application/json: { schema: { type: object, properties: { datos: { $ref: "#/components/schemas/Usuario" } } } } } }
+        "403": { $ref: "#/components/responses/SinPermiso" }
+        "404": { $ref: "#/components/responses/NoExiste" }
+        "422": { $ref: "#/components/responses/Invalido" }
+    delete:
+      tags: [Administración]
+      summary: Desactivar un usuario
+      description: Pierde el acceso en su siguiente petición, aunque su token siga vigente.
+      security: [{ jwt: [] }]
+      parameters: [{ $ref: "#/components/parameters/Id" }]
+      responses:
+        "204": { description: Desactivado }
+        "403": { $ref: "#/components/responses/SinPermiso" }
+        "404": { $ref: "#/components/responses/NoExiste" }
+  /api/v1/indicadores:
+    get:
+      tags: [Administración]
+      summary: Números del día
+      security: [{ jwt: [] }]
+      responses:
+        "200":
+          description: Indicadores
+          content:
+            application/json:
+              example: { datos: { pedidos_hoy: 10, ventas_hoy: 62.87, entregados_hoy: 6, activos: 4, minutos_entrega: 10.2, con_timbre: 5, antes_del_timbre: 4, por_estado: { PAGADO: 1, ENTREGADO: 6 }, mas_pedidos: [{ nombre: Sancocho, cantidad: 5 }], por_restaurante: [{ nombre: Fonda La Pausa, pedidos: 7, ventas: 49.57 }] } }
+        "403": { $ref: "#/components/responses/SinPermiso" }
+  /api/v1/webhook-eventos:
+    get:
+      tags: [Administración]
+      summary: Bitácora de avisos del banco
+      security: [{ jwt: [] }]
+      parameters:
+        - { name: resultado, in: query, schema: { type: string, enum: [procesado, duplicado, firma_invalida, ignorado, error] } }
+        - { $ref: "#/components/parameters/Pagina" }
+        - { $ref: "#/components/parameters/PorPagina" }
+      responses:
+        "200": { description: Lista paginada }
+        "403": { $ref: "#/components/responses/SinPermiso" }
+  /webhooks/pagos:
+    post:
+      tags: [Webhook]
+      summary: Aviso de pago del banco
+      description: |
+        No usa JWT. Se confía en la firma: `X-Signature: sha256=` seguido del
+        HMAC-SHA256 del cuerpo exacto con la clave compartida. Para mandar uno
+        bien firmado usa `php tools/simular_pago.php`.
+      parameters:
+        - { name: X-Signature, in: header, required: true, schema: { type: string }, example: "sha256=0000" }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [evento_id, tipo, referencia, monto]
+              properties:
+                evento_id: { type: string, minLength: 8, maxLength: 64 }
+                tipo: { type: string, enum: [pago.aprobado, pago.rechazado] }
+                referencia: { type: string }
+                monto: { type: string }
+              example: { evento_id: evt_0123456789abcdef, tipo: pago.aprobado, referencia: REC-0000000000000000, monto: "5.75" }
+      responses:
+        "200": { description: "Recibido: `procesado`, `duplicado` o `ignorado`", content: { application/json: { example: { resultado: procesado, mensaje: Pago aprobado. } } } }
+        "401": { description: La firma no coincide, content: { application/json: { example: { resultado: firma_invalida, mensaje: La firma no coincide. } } } }
+        "422": { description: "Faltan datos, la referencia no existe o el monto no coincide", content: { application/json: { example: { resultado: error, mensaje: El monto no coincide con el pedido. } } } }
+components:
+  securitySchemes:
+    jwt: { type: http, scheme: bearer, bearerFormat: JWT }
+  parameters:
+    Id: { name: id, in: path, required: true, schema: { type: integer, minimum: 1 }, example: 1 }
+    Pagina: { name: pagina, in: query, schema: { type: integer, minimum: 1, default: 1 } }
+    PorPagina: { name: por_pagina, in: query, schema: { type: integer, minimum: 1, maximum: 50, default: 20 } }
+  responses:
+    Sesion:
+      description: Sesión abierta
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/Sesion" }
+    SinSesion:
+      description: Falta el token, venció o no es válido
+      content: { application/json: { schema: { $ref: "#/components/schemas/Error" }, example: { error: { codigo: no_autenticado, mensaje: Inicia sesión para continuar. } } } }
+    SinPermiso:
+      description: "Tu rol no puede hacer esto, o el recurso no es tuyo"
+      content: { application/json: { schema: { $ref: "#/components/schemas/Error" }, example: { error: { codigo: prohibido, mensaje: No tienes permiso para hacer esto. } } } }
+    NoExiste:
+      description: No existe
+      content: { application/json: { schema: { $ref: "#/components/schemas/Error" }, example: { error: { codigo: no_encontrado, mensaje: No encontramos lo que buscas. } } } }
+    Conflicto:
+      description: El pedido o el recurso no está en condiciones de hacerlo
+      content: { application/json: { schema: { $ref: "#/components/schemas/Error" }, example: { error: { codigo: ya_tomado, mensaje: Otro repartidor lo tomó antes. } } } }
+    Transicion:
+      description: Ese cambio de estado no está permitido
+      content: { application/json: { schema: { $ref: "#/components/schemas/Error" }, example: { error: { codigo: transicion_invalida, mensaje: Un pedido PAGADO no puede pasar a LISTO., estado: PAGADO, permitidos: [ACEPTADO, RECHAZADO] } } } }
+    Invalido:
+      description: Algún dato no es válido
+      content: { application/json: { schema: { $ref: "#/components/schemas/Error" }, example: { error: { codigo: datos_invalidos, mensaje: Revisa los datos marcados., campos: { correo: Escribe un correo válido. } } } } }
+    Limite:
+      description: Demasiadas peticiones
+      headers: { Retry-After: { schema: { type: integer }, description: Segundos de espera } }
+      content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } }
+  schemas:
+    Rol: { type: string, enum: [cliente, restaurante, repartidor, admin] }
+    Estado: { type: string, enum: [PENDIENTE_PAGO, PAGO_FALLIDO, PAGADO, ACEPTADO, EN_PREPARACION, LISTO, EN_CAMINO, ENTREGADO, RECHAZADO, CANCELADO] }
+    Error:
+      type: object
+      properties:
+        error:
+          type: object
+          required: [codigo, mensaje]
+          properties:
+            codigo: { type: string }
+            mensaje: { type: string, description: Listo para mostrar a la persona }
+            campos: { type: object, additionalProperties: { type: string } }
+    Paginacion:
+      type: object
+      properties:
+        pagina: { type: integer }
+        por_pagina: { type: integer }
+        total: { type: integer }
+        paginas: { type: integer }
+    Refresh:
+      type: object
+      properties:
+        refresh_token: { type: string, description: Las aplicaciones lo mandan aquí. El navegador usa su cookie HttpOnly. }
+        rol: { $ref: "#/components/schemas/Rol" }
+    Sesion:
+      type: object
+      properties:
+        datos:
+          type: object
+          properties:
+            token: { type: string }
+            refresh_token: { type: string }
+            vence_en: { type: integer, description: Segundos, example: 3600 }
+            usuario: { type: object, properties: { id: { type: integer }, nombre: { type: string }, correo: { type: string }, rol: { $ref: "#/components/schemas/Rol" } } }
+    Usuario:
+      type: object
+      properties:
+        id: { type: integer }
+        nombre: { type: string }
+        correo: { type: string }
+        rol: { $ref: "#/components/schemas/Rol" }
+        telefono: { type: string, nullable: true }
+        activo: { type: boolean }
+    UsuarioNuevo:
+      type: object
+      required: [nombre, correo, rol]
+      properties:
+        nombre: { type: string }
+        correo: { type: string, format: email }
+        rol: { $ref: "#/components/schemas/Rol" }
+        telefono: { type: string }
+        clave: { type: string }
+        activo: { type: boolean }
+      example: { nombre: Luis Prueba, correo: luis.prueba@receso.test, rol: repartidor, clave: receso-12345 }
+    Restaurante:
+      type: object
+      properties:
+        id: { type: integer }
+        nombre: { type: string }
+        descripcion: { type: string }
+        ubicacion: { type: string }
+        lat: { type: number }
+        lng: { type: number }
+        imagen: { type: string, nullable: true }
+        minutos_cocina: { type: integer }
+        abierto: { type: boolean }
+        dueno_id: { type: integer }
+        puntos: { type: number, nullable: true, description: Promedio de estrellas }
+        opiniones: { type: integer }
+    RestauranteNuevo:
+      type: object
+      properties:
+        nombre: { type: string }
+        descripcion: { type: string }
+        ubicacion: { type: string }
+        dueno_id: { type: integer }
+        lat: { type: number }
+        lng: { type: number }
+        minutos_cocina: { type: integer, minimum: 1, maximum: 60 }
+        abierto: { type: boolean }
+      example: { nombre: Kiosco Norte, descripcion: Sándwiches y café, ubicacion: "Edificio 3, planta baja", dueno_id: 2, lat: 9.0238, lng: -79.5318, minutos_cocina: 6, abierto: true }
+    Producto:
+      type: object
+      properties:
+        id: { type: integer }
+        nombre: { type: string }
+        descripcion: { type: string }
+        precio: { type: number }
+        imagen: { type: string, nullable: true }
+        disponible: { type: boolean }
+    ProductoNuevo:
+      type: object
+      properties:
+        categoria_id: { type: integer }
+        nombre: { type: string, minLength: 2, maxLength: 80 }
+        descripcion: { type: string, maxLength: 160 }
+        precio: { type: number, minimum: 0.05, maximum: 500 }
+        disponible: { type: boolean }
+      example: { categoria_id: 1, nombre: Tortilla con queso, descripcion: Frita al momento, precio: 1.5 }
+    Direccion:
+      type: object
+      required: [alias, detalle, lat, lng]
+      properties:
+        id: { type: integer, readOnly: true }
+        alias: { type: string }
+        detalle: { type: string }
+        lat: { type: number }
+        lng: { type: number }
+    PedidoNuevo:
+      type: object
+      required: [restaurante_id, direccion_id, items]
+      properties:
+        restaurante_id: { type: integer }
+        direccion_id: { type: integer }
+        items:
+          type: array
+          minItems: 1
+          items: { type: object, required: [producto_id, cantidad], properties: { producto_id: { type: integer }, cantidad: { type: integer, minimum: 1, maximum: 20 } } }
+        cupon: { type: string }
+        notas: { type: string, maxLength: 160 }
+        timbre_minutos: { type: integer, nullable: true, minimum: 5, maximum: 180, description: Minutos que faltan para que termine el receso }
+      example: { restaurante_id: 1, direccion_id: 1, items: [{ producto_id: 1, cantidad: 2 }], cupon: RECESO20, notas: Sin picante, timbre_minutos: 20 }
+    Pedido:
+      type: object
+      properties:
+        id: { type: integer }
+        estado: { $ref: "#/components/schemas/Estado" }
+        creado_en: { type: string, format: date-time }
+        timbre_en: { type: string, format: date-time, nullable: true }
+        llega_aprox: { type: string, format: date-time }
+        metros: { type: integer }
+        restaurante: { type: object }
+        cliente: { type: object }
+        direccion: { type: object }
+        repartidor: { type: object, nullable: true }
+        subtotal: { type: number }
+        envio: { type: number }
+        descuento: { type: number }
+        total: { type: number }
+        cupon: { type: string, nullable: true }
+        notas: { type: string }
+        calificado: { type: boolean }
+        detalle: { type: array, items: { type: object } }
+        pin: { type: string, description: Solo lo recibe el cliente }
+    PedidoCompleto:
+      type: object
+      properties:
+        datos:
+          allOf:
+            - { $ref: "#/components/schemas/Pedido" }
+            - type: object
+              properties:
+                historial: { type: array, items: { type: object, properties: { de: { type: string, nullable: true }, a: { type: string }, en: { type: string, format: date-time }, quien: { type: string } } } }
+                ubicacion: { type: object, nullable: true }
+                pago: { type: object, nullable: true }
+                pago_url: { type: string, description: Solo si falta pagar }

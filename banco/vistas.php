@@ -1,7 +1,16 @@
 <?php
 
-/** @var Closure $e */
-/** @var string $vista */
+/**
+ * Paginas del banco: 'pago', 'consola' y 'error'. Cada una usa solo sus datos.
+ *
+ * @var Closure $e
+ * @var string $vista
+ * @var array{ref: string, monto: string, volver: string} $pago
+ * @var string $firma
+ * @var ?string $estado
+ * @var list<array<string, mixed>> $avisos
+ * @var string $mensaje
+ */
 
 ?><!doctype html>
 <html lang="es">

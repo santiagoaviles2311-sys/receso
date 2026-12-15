@@ -5,7 +5,8 @@
  *   1. crea el archivo .env con secretos al azar, si no existe
  *   2. crea la base de datos, las tablas y los datos de prueba
  *
- * Uso: php bin/preparar.php
+ * Uso: php bin/preparar.php           borra todo y vuelve a cargar los datos de prueba
+ *      php bin/preparar.php si-falta  no toca nada si ya esta instalado
  */
 
 declare(strict_types=1);
@@ -26,7 +27,8 @@ if (!is_file("$raiz/.env")) {
 }
 Config::cargar("$raiz/.env");
 
-$nombre = $argv[1] ?? Config::texto('DB_NOMBRE', 'receso');
+$soloSiFalta = ($argv[1] ?? '') === 'si-falta';
+$nombre = $soloSiFalta ? Config::texto('DB_NOMBRE', 'receso') : $argv[1] ?? Config::texto('DB_NOMBRE', 'receso');
 if (!preg_match('/^receso\w*$/', $nombre)) {
     exit("Por seguridad, la base de datos debe llamarse receso...\n");
 }
@@ -39,6 +41,9 @@ $pdo = new PDO(
 $pdo->exec("CREATE DATABASE IF NOT EXISTS `$nombre` CHARACTER SET utf8mb4 COLLATE utf8mb4_spanish_ci");
 
 $bd = new BaseDatos($nombre);
+if ($soloSiFalta && $bd->valor("SHOW TABLES LIKE 'limites_api'")) {
+    exit("La base de datos ya estaba lista\n");
+}
 $bd->correrArchivo("$raiz/database/schema.sql");
 $bd->correrArchivo("$raiz/database/seed.sql");
 @unlink("$raiz/banco/datos/banco.sqlite");

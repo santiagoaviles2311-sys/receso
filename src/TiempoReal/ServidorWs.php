@@ -36,6 +36,9 @@ final class ServidorWs implements MessageComponentInterface
     private Contenedor $contenedor;
     private int $ultimo;
 
+    /** Los avisos hasta aqui son de antes de arrancar y no se reparten */
+    private int $piso;
+
     /** @var array<int, true> Avisos recientes que ya se repartieron */
     private array $enviados = [];
 
@@ -44,6 +47,7 @@ final class ServidorWs implements MessageComponentInterface
         $this->clientes = new SplObjectStorage();
         $this->contenedor = new Contenedor();
         $this->ultimo = (int) $this->bd()->valor('SELECT COALESCE(MAX(id), 0) FROM eventos');
+        $this->piso = $this->ultimo;
     }
 
     public function onOpen(ConnectionInterface $conexion): void
@@ -144,13 +148,19 @@ final class ServidorWs implements MessageComponentInterface
      */
     public function repartir(): void
     {
+        $mayor = $this->conBaseDeDatos(fn (): int => (int) $this->bd()->valor('SELECT COALESCE(MAX(id), 0) FROM eventos'));
+        if ($mayor !== null && $mayor < $this->ultimo) {
+            // La tabla se vacio (reinicio de los datos): todo lo que entre es nuevo
+            $this->ultimo = $this->piso = 0;
+            $this->enviados = [];
+        }
         $nuevos = $this->conBaseDeDatos(fn (): array => $this->bd()->filas(
             'SELECT id, canal, tipo, datos FROM eventos WHERE id > ? ORDER BY id LIMIT 500',
-            [max(0, $this->ultimo - 50)]
+            [max($this->piso, $this->ultimo - 50)]
         ));
         foreach ($nuevos ?? [] as $evento) {
             $id = (int) $evento['id'];
-            if (isset($this->enviados[$id]) || ($this->enviados === [] && $id <= $this->ultimo)) {
+            if (isset($this->enviados[$id])) {
                 continue;
             }
             $this->enviados[$id] = true;
