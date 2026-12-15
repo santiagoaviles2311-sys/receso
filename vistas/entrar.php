@@ -17,6 +17,7 @@ $papeles = [
 <main class="entrar" id="principal" data-rol="<?= $e($rol) ?>">
     <section class="entrar__marca">
         <a class="marca" href="/"><?= $icono('bell') ?>Receso</a>
+        <img src="/assets/img/menu/sancocho.webp" alt="" width="800" height="600">
         <p>Tu comida llega antes que el timbre.</p>
     </section>
     <section class="entrar__panel">

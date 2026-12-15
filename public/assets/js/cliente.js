@@ -1,7 +1,7 @@
 /* Panel del estudiante: elegir, pagar y seguir el pedido en vivo. */
 import {
     $, alEnviar, api, avisar, cargando, confirmar, contador, dialogo, dinero, etiqueta, foto, h, hacer, hora, icono,
-    minutosPara, pestanas, plural, poner, prepararPanel, secciones, vacio,
+    pestanas, plural, poner, prepararPanel, secciones, vacio,
 } from './nucleo.js';
 import { conectar, dejar, escuchar, sonar } from './vivo.js';
 import { barraReceso } from './receso.js';
@@ -34,6 +34,7 @@ let direcciones = [];
 let locales = [];
 let mapa = null;
 let abierto = null; // id del pedido que se esta mirando
+let enPantalla = null; // y sus datos
 const eleccion = guardado('eleccion', { direccion: null, timbre: 20 });
 const carro = guardado('carro', { local: null, items: {}, cupon: '', notas: '' });
 const guardarCarro = () => guardar('carro', carro);
@@ -361,6 +362,7 @@ async function verPedido(id, silencioso = false) {
 }
 
 function pintarPedido(p) {
+    enPantalla = p;
     const [titulo, texto] = FRASES[p.estado];
     const conMapa = ['PAGADO', 'ACEPTADO', 'EN_PREPARACION', 'LISTO', 'EN_CAMINO'].includes(p.estado);
     const pagado = !['PENDIENTE_PAGO', 'PAGO_FALLIDO', 'CANCELADO', 'RECHAZADO'].includes(p.estado);
@@ -521,7 +523,8 @@ conectar(({ tipo, datos }) => {
 });
 secciones({ cafeterias: verLocales, cafeteria: verMenu, pedido: (id) => verPedido(id), pedidos: verPedidos }, 'cafeterias');
 
-// Los minutos del receso avanzan aunque no llegue ningun aviso
+// Los minutos del receso avanzan aunque no llegue ningun aviso. Solo se cambia
+// la barra: redibujar todo borraria una calificacion a medio llenar.
 setInterval(() => {
-    if (abierto && $('.receso') && minutosPara(new Date()) === 0 && !document.hidden) verPedido(abierto, true);
-}, 45000);
+    if (abierto && enPantalla?.id === abierto) $('.receso')?.replaceWith(barraReceso(enPantalla));
+}, 20000);
