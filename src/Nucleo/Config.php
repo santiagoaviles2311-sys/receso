@@ -15,7 +15,9 @@ final class Config
 
     public static function cargar(string $archivo): void
     {
-        $leido = is_file($archivo) ? parse_ini_file($archivo, false, INI_SCANNER_RAW) : [];
+        // Los comentarios van con # porque Docker lee este mismo archivo, pero PHP solo entiende ;
+        $texto = is_file($archivo) ? preg_replace('/^\s*#.*$/m', '', (string) file_get_contents($archivo)) : '';
+        $leido = parse_ini_string((string) $texto, false, INI_SCANNER_RAW);
         self::$datos = array_map(strval(...), $leido ?: []);
     }
 
