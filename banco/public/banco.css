@@ -1,0 +1,36 @@
+:root { --tinta: #16202e; --gris: #57657a; --linea: #d4dbe5; --fondo: #eef1f6; --azul: #1b3f73; }
+* { box-sizing: border-box; margin: 0; }
+body { font: 16px/1.5 "Segoe UI", system-ui, sans-serif; color: var(--tinta); background: var(--fondo); min-height: 100vh; }
+header { display: flex; flex-wrap: wrap; gap: 4px 16px; align-items: baseline; padding: 16px 24px; background: var(--azul); color: #fff; }
+header strong { font-size: 20px; letter-spacing: -.01em; }
+header span { color: #c9d7ea; font-size: 14px; }
+main { margin: 40px auto; padding: 0 20px; }
+.pago { max-width: 440px; }
+.consola { max-width: 1000px; }
+h1 { font-size: 24px; line-height: 1.2; margin-bottom: 8px; }
+.monto { font-size: 48px; font-weight: 700; letter-spacing: -.02em; margin: 8px 0 20px; font-variant-numeric: tabular-nums; }
+dl { border-block: 1px solid var(--linea); margin-bottom: 24px; }
+dl div { display: flex; justify-content: space-between; gap: 16px; padding: 12px 0; }
+dl div + div { border-top: 1px solid var(--linea); }
+dt { color: var(--gris); }
+dd { font-variant-numeric: tabular-nums; overflow-wrap: anywhere; text-align: right; }
+.boton { display: block; width: 100%; padding: 14px; border: 2px solid var(--azul); border-radius: 6px; background: var(--azul); color: #fff; font: inherit; font-weight: 600; text-align: center; text-decoration: none; cursor: pointer; transition: transform .14s cubic-bezier(.23, 1, .32, 1); }
+.boton:active, td button:active { transform: scale(.98); }
+.boton + .boton { margin-top: 12px; }
+.liso { background: transparent; color: var(--azul); }
+main > .boton { margin-top: 20px; }
+.nota, .consola p { color: var(--gris); margin: 12px 0 24px; }
+.vacio { padding: 32px; background: #fff; border: 1px solid var(--linea); border-radius: 6px; }
+.tabla { overflow-x: auto; background: #fff; border: 1px solid var(--linea); border-radius: 6px; }
+table { width: 100%; border-collapse: collapse; font-size: 15px; }
+th, td { padding: 12px 14px; text-align: left; vertical-align: top; }
+th { color: var(--gris); font-weight: 600; font-size: 14px; }
+tbody tr { border-top: 1px solid var(--linea); }
+td { font-variant-numeric: tabular-nums; }
+small { display: block; color: var(--gris); font-size: 13px; }
+.acciones form { display: flex; gap: 8px; }
+td button { padding: 7px 12px; border: 1px solid var(--linea); border-radius: 5px; background: #fff; color: var(--azul); font: inherit; font-size: 14px; font-weight: 600; white-space: nowrap; cursor: pointer; }
+td button:hover { border-color: var(--azul); }
+:focus-visible { outline: 3px solid #f0a92b; outline-offset: 2px; }
+.c2 { color: #14693f; }
+.c4, .c5, .c0 { color: #ad1f2b; }
