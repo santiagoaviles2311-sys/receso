@@ -42,6 +42,7 @@ Hace falta XAMPP (por MySQL y Apache), PHP 8.3 o superior en versión *thread sa
 | `iniciar.bat` | Enciende todo |
 | `detener.bat` | Apaga Apache y el WebSocket. MySQL queda encendido |
 | `reiniciar-datos.bat` | Deja los datos como recién instalados. Conviene antes de cada presentación |
+| `probar.bat` | Corre las pruebas y las revisiones de calidad |
 | `publicar.bat` | Da un enlace público temporal con un túnel de Cloudflare |
 
 ### Docker
@@ -84,6 +85,8 @@ php tools/simular_pago.php firma-falsa
 Cada uno usa el último pedido sin pagar. El primero lo paga. El segundo manda el mismo aviso dos veces y solo cuenta el primero. El tercero responde 401. Todo queda en **Administración, Avisos del banco**.
 
 ## Pruebas y calidad
+
+En Windows basta con abrir `probar.bat`. Con Composer en la terminal:
 
 ```powershell
 composer test
