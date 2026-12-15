@@ -40,8 +40,8 @@ $avisar = static function (string $cuerpo, string $firma, string $nota) use ($bd
         ->execute([$nota, $cuerpo, $r['codigo'], $r['respuesta'], $r['ms'], date('H:i:s')]);
     return $r;
 };
-$mostrar = static function (string $vista, array $datos = [], int $estado = 200) use ($e): never {
-    http_response_code($estado);
+$mostrar = static function (string $vista, array $datos = [], int $codigoHttp = 200) use ($e): never {
+    http_response_code($codigoHttp);
     header('Content-Type: text/html; charset=utf-8');
     extract($datos, EXTR_SKIP);
     require dirname(__DIR__) . '/vistas.php';

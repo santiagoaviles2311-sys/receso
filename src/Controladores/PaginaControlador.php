@@ -29,19 +29,28 @@ final class PaginaControlador
     public function inicio(Peticion $peticion): Respuesta
     {
         [$locales] = $this->restaurantes->listar('', false, ['pagina' => 1, 'por_pagina' => 3]);
-        return $this->mostrar($peticion, 'inicio', ['titulo' => 'Receso', 'locales' => $locales]);
+        return $this->mostrar($peticion, 'inicio', [
+            'titulo' => 'Receso',
+            'locales' => $locales,
+            'guionPagina' => 'inicio',
+            'cuerpo' => 'pagina-inicio',
+        ]);
     }
 
     public function entrar(Peticion $peticion): Respuesta
     {
         $rol = Rol::tryFrom($peticion->filtro('rol'))->value ?? '';
-        return $this->mostrar($peticion, 'entrar', ['titulo' => 'Entrar', 'rol' => $rol]);
+        return $this->mostrar($peticion, 'entrar', ['titulo' => 'Entrar', 'rol' => $rol, 'guionPagina' => 'entrar']);
     }
 
     public function panel(Peticion $peticion): Respuesta
     {
         $rol = ltrim($peticion->ruta, '/');
-        return $this->mostrar($peticion, 'panel', ['titulo' => self::PANELES[$rol], 'rol' => $rol]);
+        return $this->mostrar($peticion, 'panel', [
+            'titulo' => self::PANELES[$rol],
+            'rol' => $rol,
+            'guionPagina' => $rol,
+        ]);
     }
 
     /** @param array<string, mixed> $datos */
